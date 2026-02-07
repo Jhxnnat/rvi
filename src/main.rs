@@ -1,6 +1,6 @@
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
-use std::collections::HashMap;
 
 // remove last character of &str
 // source: https://users.rust-lang.org/t/how-to-remove-last-character-from-str/68607/2
@@ -32,7 +32,7 @@ impl Interperter {
         reg.insert("x3".to_string(), 0);
         reg.insert("x4".to_string(), 0);
         reg.insert("x5".to_string(), 0);
-        return Interperter { 
+        return Interperter {
             registers: reg,
             contents: String::new(),
             // lines: Vec::new(),
@@ -75,7 +75,7 @@ impl Interperter {
         let a = self.read_register(rs1.clone()).clone();
         let b = self.read_register(rs2.clone()).clone();
         let c = a + b;
-        if self.write_register(rd.clone(), c){
+        if self.write_register(rd.clone(), c) {
             println!("rvi_add {rd} {rs1} {rs2}");
         }
     }
@@ -86,15 +86,15 @@ impl Interperter {
             Ok(_ok) => {
                 let a = self.read_register(rs1.clone()).clone();
                 let b = a + is_num.clone().unwrap();
-                if self.write_register(rd.clone(), b){
+                if self.write_register(rd.clone(), b) {
                     println!("rvi_addi {rd} {rs1} {imm}");
                 }
-            },
+            }
             Err(_e) => println!("not numeric"),
         }
     }
     // end instructions functions
-    
+
     fn load_file(&mut self, filename: String) {
         let mut file = match File::open(filename) {
             Ok(file) => file,
@@ -102,7 +102,7 @@ impl Interperter {
         };
 
         match file.read_to_string(&mut self.contents) {
-            Ok(_) => {},
+            Ok(_) => {}
             Err(err) => panic!("could not read file: {}", err),
         }
     }
@@ -110,9 +110,7 @@ impl Interperter {
     // TODO: return Result<> instead of using bool
     fn eval_line(&mut self, line: &str, line_num: usize) -> bool {
         self.curr_line = line_num;
-        let instructions = line.split("//")
-            .collect::<Vec<&str>>()[0]
-            .replace(",", "");
+        let instructions = line.split("//").collect::<Vec<&str>>()[0].replace(",", "");
         let tokens = instructions.split_whitespace().collect::<Vec<&str>>();
         let len = tokens.len();
 
@@ -124,33 +122,37 @@ impl Interperter {
         match tokens[0] {
             "add" => {
                 if len > 3 {
-                    self.rvi_add(tokens[1].to_string(), 
+                    self.rvi_add(
+                        tokens[1].to_string(),
                         tokens[2].to_string(),
-                        tokens[3].to_string());
+                        tokens[3].to_string(),
+                    );
                     return false;
                 } else {
                     self.set_err("expected 3 parameters for add".to_string());
                     return true;
                 }
-            },
+            }
             "addi" => {
                 if len > 3 {
-                    self.rvi_addi(tokens[1].to_string(), 
+                    self.rvi_addi(
+                        tokens[1].to_string(),
                         tokens[2].to_string(),
-                        tokens[3].to_string());
+                        tokens[3].to_string(),
+                    );
                     return false;
                 } else {
                     self.set_err("expected 3 parameters for addi".to_string());
                     return true;
                 }
-            },
+            }
             "beq" => {
                 todo!();
             }
             _ => {
-                /* NOTE: if we find tags add it to the list, 
+                /* NOTE: if we find tags add it to the list,
                  * only search when a tag appears on branch/jump instructions
-                 *      -> function: jump_to_tag 
+                 *      -> function: jump_to_tag
                  * */
 
                 // is it a tag?
@@ -166,14 +168,13 @@ impl Interperter {
                     self.set_err(msg);
                     return true;
                 }
-
-            },
+            }
         }
     }
 
     fn interpret(&mut self) {
         let binding = self.contents.clone();
-        let lines: Vec<_>  = binding.lines().collect::<Vec<_>>();
+        let lines: Vec<_> = binding.lines().collect::<Vec<_>>();
         for i in 0..lines.len() {
             let current = lines[i];
             if self.eval_line(current, i) {
@@ -196,4 +197,3 @@ fn main() {
     interpreter.show_register("x2");
     interpreter.show_register("x3");
 }
-
