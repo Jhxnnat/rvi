@@ -93,6 +93,12 @@ impl Interperter {
             Err(_e) => println!("not numeric"),
         }
     }
+
+    fn rvi_beq(&mut self, rs1: String, rs2: String) -> bool {
+        let a = self.read_register(rs1.clone()).clone();
+        let b = self.read_register(rs2.clone()).clone();
+        return a == b;
+    }
     // end instructions functions
 
     fn load_file(&mut self, filename: String) {
@@ -105,6 +111,33 @@ impl Interperter {
             Ok(_) => {}
             Err(err) => panic!("could not read file: {}", err),
         }
+    }
+
+    fn get_tag_line(&mut self, tag: String) -> usize {
+        // TODO:
+        // find the tag in the tags map
+        // have a 'searched till line' var
+        // if tag is not there
+        // search for that
+        // cloud add any that is not current to the map
+        // also update 'searched till line'
+
+        let line = self.tags.get(&tag.to_string());
+        if line == None {
+            0;
+            // let binding = self.contents.clone();
+            // let lines: Vec<_> = binding.lines().collect::<Vec<_>>();
+            // for i in 0..lines.len() {
+            //     let current = lines[i];
+            //     if self.eval_line(current, i) {
+            //         self.report_err();
+            //         break;
+            //     }
+            // }
+            // self.tags.insert(name.to_string(), self.curr_line);
+            
+        }
+        return *line.unwrap();
     }
 
     // TODO: return Result<> instead of using bool
@@ -135,11 +168,7 @@ impl Interperter {
             }
             "addi" => {
                 if len > 3 {
-                    self.rvi_addi(
-                        tokens[1].to_string(),
-                        tokens[2].to_string(),
-                        tokens[3].to_string(),
-                    );
+                    self.rvi_addi(tokens[1].to_string(), tokens[2].to_string(), tokens[3].to_string());
                     return false;
                 } else {
                     self.set_err("expected 3 parameters for addi".to_string());
@@ -147,7 +176,17 @@ impl Interperter {
                 }
             }
             "beq" => {
-                todo!();
+                if len > 3 {
+                    let tag = tokens[3].to_string();
+                    if self.rvi_beq(tokens[1].to_string(), tokens[2].to_string()) {
+                        self.curr_line = self.get_tag_line(tag);
+                        // println!("BEQ {}", self.curr_line);
+                    }
+                    return false;
+                } else {
+                    self.set_err("expected 3 parameters for beq".to_string());
+                    return true;
+                }
             }
             _ => {
                 /* NOTE: if we find tags add it to the list,
@@ -155,7 +194,9 @@ impl Interperter {
                  *      -> function: jump_to_tag
                  * */
 
+                // TODO: make this a function so rvi_beq can also use it
                 // is it a tag?
+                // TODO: if there are more than one throw error?
                 if tokens[0].ends_with(':') {
                     let name = tokens[0].remove_last();
                     println!("TAG: {name}");
