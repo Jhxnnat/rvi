@@ -113,6 +113,18 @@ impl Interperter {
         }
     }
 
+    fn detect_tag(&mut self, tokens: Vec<&str>) -> bool {
+        // TODO: if there are more than one throw error?
+        if tokens[0].ends_with(':') {
+            let name = tokens[0].remove_last();
+            println!("TAG: {name}");
+            self.tags.insert(name.to_string(), self.curr_line);
+            return true;
+        } else {
+            false
+        }
+    }
+
     fn get_tag_line(&mut self, tag: String) -> usize {
         // TODO:
         // find the tag in the tags map
@@ -194,13 +206,8 @@ impl Interperter {
                  *      -> function: jump_to_tag
                  * */
 
-                // TODO: make this a function so rvi_beq can also use it
                 // is it a tag?
-                // TODO: if there are more than one throw error?
-                if tokens[0].ends_with(':') {
-                    let name = tokens[0].remove_last();
-                    println!("TAG: {name}");
-                    self.tags.insert(name.to_string(), self.curr_line);
+                if self.detect_tag(tokens.clone()) {
                     return false;
                 }
                 // no tag then is unknown instruction
