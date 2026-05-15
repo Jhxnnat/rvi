@@ -32,7 +32,7 @@ impl Interperter {
         reg.insert("x3".to_string(), 0);
         reg.insert("x4".to_string(), 0);
         reg.insert("x5".to_string(), 0);
-        return Interperter {
+        Interperter {
             registers: reg,
             contents: String::new(),
             // lines: Vec::new(),
@@ -40,7 +40,7 @@ impl Interperter {
             had_err: false,
             err_msg: "".to_string(),
             tags: HashMap::new(),
-        };
+        }
     }
 
     fn set_err(&mut self, msg: String) {
@@ -58,22 +58,20 @@ impl Interperter {
     }
 
     fn read_register(&self, key: String) -> i32 {
-        let value = self.registers.get(&key).copied().unwrap_or(0);
-        value
+        self.registers.get(&key).copied().unwrap_or(0)
     }
 
     fn write_register(&mut self, key: String, value: i32) -> bool {
-        if self.registers.contains_key(&key) {
-            self.registers.insert(key, value);
+        if let Some(x) = self.registers.get_mut(&key) {
+            *x = value;
             return true;
         }
         false
     }
 
-    // begin instruction functions
     fn rvi_add(&mut self, rd: String, rs1: String, rs2: String) {
-        let a = self.read_register(rs1.clone()).clone();
-        let b = self.read_register(rs2.clone()).clone();
+        let a = self.read_register(rs1.clone());
+        let b = self.read_register(rs2.clone());
         let c = a + b;
         if self.write_register(rd.clone(), c) {
             println!("rvi_add {rd} {rs1} {rs2}");
@@ -84,7 +82,7 @@ impl Interperter {
         let is_num = imm.trim().parse::<i32>();
         match is_num {
             Ok(_ok) => {
-                let a = self.read_register(rs1.clone()).clone();
+                let a = self.read_register(rs1.clone());
                 let b = a + is_num.clone().unwrap();
                 if self.write_register(rd.clone(), b) {
                     println!("rvi_addi {rd} {rs1} {imm}");
@@ -95,11 +93,10 @@ impl Interperter {
     }
 
     fn rvi_beq(&mut self, rs1: String, rs2: String) -> bool {
-        let a = self.read_register(rs1.clone()).clone();
-        let b = self.read_register(rs2.clone()).clone();
-        return a == b;
+        let a = self.read_register(rs1.clone());
+        let b = self.read_register(rs2.clone());
+        a == b
     }
-    // end instructions functions
 
     fn load_file(&mut self, filename: String) {
         let mut file = match File::open(filename) {
@@ -119,7 +116,7 @@ impl Interperter {
             let name = tokens[0].remove_last();
             println!("TAG: {name}");
             self.tags.insert(name.to_string(), self.curr_line);
-            return true;
+            true
         } else {
             false
         }
@@ -147,14 +144,12 @@ impl Interperter {
             //     }
             // }
             // self.tags.insert(name.to_string(), self.curr_line);
-            
         }
-        return *line.unwrap();
+        *line.unwrap()
     }
 
     // TODO: return Result<> instead of using bool
-    fn eval_line(&mut self, line: &str, line_num: usize) -> bool {
-        self.curr_line = line_num;
+    fn eval_line(&mut self, line: &str) -> bool {
         let instructions = line.split("//").collect::<Vec<&str>>()[0].replace(",", "");
         let tokens = instructions.split_whitespace().collect::<Vec<&str>>();
         let len = tokens.len();
@@ -172,19 +167,23 @@ impl Interperter {
                         tokens[2].to_string(),
                         tokens[3].to_string(),
                     );
-                    return false;
+                    false
                 } else {
                     self.set_err("expected 3 parameters for add".to_string());
-                    return true;
+                    true
                 }
             }
             "addi" => {
                 if len > 3 {
-                    self.rvi_addi(tokens[1].to_string(), tokens[2].to_string(), tokens[3].to_string());
-                    return false;
+                    self.rvi_addi(
+                        tokens[1].to_string(),
+                        tokens[2].to_string(),
+                        tokens[3].to_string(),
+                    );
+                    false
                 } else {
                     self.set_err("expected 3 parameters for addi".to_string());
-                    return true;
+                    true
                 }
             }
             "beq" => {
@@ -194,10 +193,10 @@ impl Interperter {
                         self.curr_line = self.get_tag_line(tag);
                         // println!("BEQ {}", self.curr_line);
                     }
-                    return false;
+                    false
                 } else {
                     self.set_err("expected 3 parameters for beq".to_string());
-                    return true;
+                    true
                 }
             }
             _ => {
@@ -208,13 +207,13 @@ impl Interperter {
 
                 // is it a tag?
                 if self.detect_tag(tokens.clone()) {
-                    return false;
+                    false
                 }
                 // no tag then is unknown instruction
                 else {
                     let msg = format!("unknown instruction: '{}'", tokens[0]);
                     self.set_err(msg);
-                    return true;
+                    true
                 }
             }
         }
@@ -223,9 +222,9 @@ impl Interperter {
     fn interpret(&mut self) {
         let binding = self.contents.clone();
         let lines: Vec<_> = binding.lines().collect::<Vec<_>>();
-        for i in 0..lines.len() {
-            let current = lines[i];
-            if self.eval_line(current, i) {
+        for (pos, e) in lines.iter().enumerate() {
+            self.curr_line = pos;
+            if self.eval_line(e) {
                 self.report_err();
                 break;
             }
