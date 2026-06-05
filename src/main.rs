@@ -112,9 +112,12 @@ impl Interperter {
 
     fn detect_tag(&mut self, tokens: Vec<&str>) -> bool {
         // TODO: if there are more than one throw error?
+        if tokens.len() <= 0 {
+            return false;
+        }
         if tokens[0].ends_with(':') {
             let name = tokens[0].remove_last();
-            println!("TAG: {name}");
+            println!("TAG: {} at line {}", name, self.curr_line);
             self.tags.insert(name.to_string(), self.curr_line);
             true
         } else {
@@ -122,30 +125,21 @@ impl Interperter {
         }
     }
 
-    fn get_tag_line(&mut self, tag: String) -> usize {
-        // TODO:
-        // find the tag in the tags map
-        // have a 'searched till line' var
-        // if tag is not there
-        // search for that
-        // cloud add any that is not current to the map
-        // also update 'searched till line'
-
-        let line = self.tags.get(&tag.to_string());
-        if line == None {
-            0;
-            // let binding = self.contents.clone();
-            // let lines: Vec<_> = binding.lines().collect::<Vec<_>>();
-            // for i in 0..lines.len() {
-            //     let current = lines[i];
-            //     if self.eval_line(current, i) {
-            //         self.report_err();
-            //         break;
-            //     }
-            // }
-            // self.tags.insert(name.to_string(), self.curr_line);
+    fn search_tag(&mut self, tag: String) {
+        let line = self.tags.get(&tag.to_string()).copied();
+        let starting_line = self.curr_line.clone();
+        if line.is_none() {
+            let binding = self.contents.clone();
+            let lines: Vec<_> = binding.lines().collect::<Vec<_>>();
+            for i in starting_line..lines.len() {
+                self.curr_line = i;
+                let instructions = lines[i].split("//").collect::<Vec<&str>>()[0].replace(",", "");
+                let tokens = instructions.split_whitespace().collect::<Vec<&str>>();
+                if self.detect_tag(tokens.clone()) {
+                    break;
+                }
+            }
         }
-        *line.unwrap()
     }
 
     // TODO: return Result<> instead of using bool
@@ -156,6 +150,7 @@ impl Interperter {
 
         // skip empty line
         if len < 1 {
+            self.curr_line += 1;
             return false;
         }
 
@@ -167,6 +162,7 @@ impl Interperter {
                         tokens[2].to_string(),
                         tokens[3].to_string(),
                     );
+                    self.curr_line += 1;
                     false
                 } else {
                     self.set_err("expected 3 parameters for add".to_string());
@@ -180,6 +176,7 @@ impl Interperter {
                         tokens[2].to_string(),
                         tokens[3].to_string(),
                     );
+                    self.curr_line += 1;
                     false
                 } else {
                     self.set_err("expected 3 parameters for addi".to_string());
@@ -187,12 +184,22 @@ impl Interperter {
                 }
             }
             "beq" => {
+                println!("beq!");
                 if len > 3 {
-                    let tag = tokens[3].to_string();
+                    let tag = tokens[3];
                     if self.rvi_beq(tokens[1].to_string(), tokens[2].to_string()) {
-                        self.curr_line = self.get_tag_line(tag);
-                        // println!("BEQ {}", self.curr_line);
+                        self.search_tag(tag.to_string());
+                        let tag_line = self.tags.get(tag).copied();
+                        if tag_line.is_none() {
+                            self.set_err("tag not found".to_string());
+                            return true;
+                        }
+                        self.curr_line = tag_line.expect("cant get tag_line");
+                        println!("jumping into {}", self.curr_line);
+                        return false;
                     }
+                    self.curr_line += 1;
+                    println!("going into {}", self.curr_line);
                     false
                 } else {
                     self.set_err("expected 3 parameters for beq".to_string());
@@ -200,13 +207,9 @@ impl Interperter {
                 }
             }
             _ => {
-                /* NOTE: if we find tags add it to the list,
-                 * only search when a tag appears on branch/jump instructions
-                 *      -> function: jump_to_tag
-                 * */
-
                 // is it a tag?
                 if self.detect_tag(tokens.clone()) {
+                    self.curr_line += 1;
                     false
                 }
                 // no tag then is unknown instruction
@@ -222,11 +225,14 @@ impl Interperter {
     fn interpret(&mut self) {
         let binding = self.contents.clone();
         let lines: Vec<_> = binding.lines().collect::<Vec<_>>();
-        for (pos, e) in lines.iter().enumerate() {
-            self.curr_line = pos;
-            if self.eval_line(e) {
+        loop {
+            let evaluation = self.eval_line(lines[self.curr_line]);
+            if evaluation {
                 self.report_err();
-                break;
+                return;
+            }
+            if self.curr_line >= lines.len() {
+                return;
             }
         }
     }
